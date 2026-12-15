@@ -11,9 +11,9 @@ const {
   MediaGalleryItemBuilder,
   ModalBuilder,
   PermissionFlagsBits,
-  StringSelectMenuBuilder,
   TextInputBuilder,
   TextInputStyle,
+  UserSelectMenuBuilder,
 } = require("discord.js");
 const config = require("./config");
 const db = require("./database");
@@ -275,6 +275,7 @@ async function addMemberToTicket(interaction, userId) {
     ReadMessageHistory: true,
     AttachFiles: true,
   });
+  db.setParticipant(transaction.id, member.id);
   return member;
 }
 
@@ -493,25 +494,35 @@ async function handlePrefixMessage(client, message) {
       return replyToMessage(message, ui.container("🚫 Negociação inválida", "Este ticket não está aguardando o Pix."));
     }
     let pixValue = message.content.slice(PREFIX.length + commandRaw.length).trim();
-    if (!/^pix(?:\s*[:=-]|\s+)/i.test(pixValue)) {
-      return replyToMessage(
-        message,
-        ui.container("🚫 Formato inválido", "Use `h!pix Pix: <chave_ou_codigo>` com a palavra Pix antes da chave."),
-      );
-    }
+    pixValue = pixValue.replace(/^pix(?:\s*[:=-]|\s+)/i, "").trim();
     pixValue = plainPixKey(pixValue);
     if (pixValue.length < 5) {
       return replyToMessage(message, ui.container("🚫 Pix inválido", "Informe uma chave/código Pix válido."));
     }
-    if (message.author.id === transaction.seller_id) {
-      return replyToMessage(message, ui.container("🚫 Participante inválido", "Quem abriu o ticket é o vendedor. O comprador deve enviar o Pix."));
+    if (message.author.id !== transaction.seller_id) {
+      return replyToMessage(
+        message,
+        ui.container(
+          "🚫 Participante inválido",
+          "Quem abriu o ticket é o vendedor e deve enviar o Pix com a chave por onde o pagamento será recebido.",
+        ),
+      );
     }
     const member = message.member;
     const hasTicketAccess = message.channel.permissionOverwrites.cache.has(message.author.id);
     if (!member || (!hasTicketAccess && !isStaff(member))) {
       return replyToMessage(message, ui.container("🚫 Sem acesso", "Somente alguém adicionado ao ticket pode enviar o Pix."));
     }
-    if (!db.setPix(transaction.id, pixValue, message.author.id)) {
+    if (!transaction.participant_id) {
+      return replyToMessage(
+        message,
+        ui.container(
+          "🚫 Participante não selecionado",
+          "Adicione o outro participante da negociação antes de enviar o Pix.",
+        ),
+      );
+    }
+    if (!db.setPix(transaction.id, pixValue, transaction.seller_id, transaction.participant_id)) {
       return replyToMessage(message, ui.container("🚫 Pix já registrado", "Esta negociação já recebeu um Pix."));
     }
     await deleteCommandMessage(message);
@@ -613,9 +624,20 @@ async function handleComponent(interaction) {
     );
   }
   if (id === "ticket_search") {
-    return interaction.showModal(
-      inputModal("modal_search_member", "Buscar membro", "member_query", "Nome ou usuário", "Digite parte do nome", { minLength: 2, maxLength: 64 }),
+    const panel = ui.container(
+      "Selecionar Membro",
+      "Pesquise por nome ou apelido ou escolha um membro da lista.",
     );
+    panel.addActionRowComponents(
+      new ActionRowBuilder().addComponents(
+        new UserSelectMenuBuilder()
+          .setCustomId("search_member_result")
+          .setPlaceholder("Pesquisar ou selecionar membro")
+          .setMinValues(1)
+          .setMaxValues(1),
+      ),
+    );
+    return privateMessage(interaction, panel);
   }
   if (id === "ticket_set_amount") {
     return interaction.showModal(
@@ -690,6 +712,16 @@ async function handleComponent(interaction) {
   if (id === "search_member_result") {
     await interaction.deferReply({ flags: ui.EPHEMERAL_V2 });
     const member = await addMemberToTicket(interaction, interaction.values[0]);
+    await interaction.channel.send(
+      v2Message(
+        ui.container(
+          "🤝 Participante adicionado",
+          `<@${member.id}> recebeu acesso ao canal da negociação.`,
+          0x2ecc71,
+        ),
+        { allowedMentions: { users: [member.id] } },
+      ),
+    );
     return editPrivateMessage(
       interaction,
       ui.container("🤝 Participante adicionado", `<@${member.id}> já pode acessar o ticket.`),
@@ -719,32 +751,6 @@ async function handleModal(interaction) {
     await interaction.deferReply({ flags: ui.EPHEMERAL_V2 });
     const member = await addMemberToTicket(interaction, userId);
     return editPrivateMessage(interaction, ui.container("🤝 Participante adicionado", `<@${member.id}> já pode acessar o ticket.`));
-  }
-
-  if (interaction.customId === "modal_search_member") {
-    const query = interaction.fields.getTextInputValue("member_query").trim();
-    await interaction.deferReply({ flags: ui.EPHEMERAL_V2 });
-    const matches = await interaction.guild.members.search({ query, limit: 25 });
-    const options = matches
-      .filter((member) => !member.user.bot)
-      .map((member) => ({
-        label: (member.displayName || member.user.username).slice(0, 100),
-        description: `@${member.user.username}`.slice(0, 100),
-        value: member.id,
-      }));
-    if (!options.length) {
-      return editPrivateMessage(interaction, ui.container("🔍 Nenhum membro encontrado", "Tente buscar por outro nome ou usuário."));
-    }
-    const panel = ui.container("🔍 Selecione o membro", "Escolha a pessoa que será adicionada ao ticket.");
-    panel.addActionRowComponents(
-      new ActionRowBuilder().addComponents(
-        new StringSelectMenuBuilder()
-          .setCustomId("search_member_result")
-          .setPlaceholder("Selecionar membro")
-          .addOptions(options),
-      ),
-    );
-    return editPrivateMessage(interaction, panel);
   }
 
   if (interaction.customId === "modal_set_amount") {
@@ -800,7 +806,11 @@ function install(client) {
 
   client.on("interactionCreate", async (interaction) => {
     try {
-      if (interaction.isButton() || interaction.isStringSelectMenu()) {
+      if (
+        interaction.isButton() ||
+        interaction.isStringSelectMenu() ||
+        interaction.isUserSelectMenu()
+      ) {
         await handleComponent(interaction);
       } else if (interaction.isModalSubmit()) {
         await handleModal(interaction);

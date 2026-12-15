@@ -20,6 +20,7 @@ db.exec(`
     type TEXT NOT NULL,
     pix_key TEXT,
     pix_sender_id TEXT,
+    participant_id TEXT,
     amount REAL,
     fee REAL,
     status TEXT NOT NULL DEFAULT 'waiting_for_buyer',
@@ -43,6 +44,9 @@ const transactionColumns = db.prepare("PRAGMA table_info(transactions)").all();
 if (!transactionColumns.some((column) => column.name === "completion_log_message_id")) {
   db.exec("ALTER TABLE transactions ADD COLUMN completion_log_message_id TEXT");
 }
+if (!transactionColumns.some((column) => column.name === "participant_id")) {
+  db.exec("ALTER TABLE transactions ADD COLUMN participant_id TEXT");
+}
 
 const statements = {
   byChannel: db.prepare("SELECT * FROM transactions WHERE ticket_channel_id = ?"),
@@ -59,6 +63,9 @@ const statements = {
   `),
   setStaffMessage: db.prepare(
     "UPDATE transactions SET staff_message_id = ? WHERE id = ?",
+  ),
+  setParticipant: db.prepare(
+    "UPDATE transactions SET participant_id = ? WHERE id = ?",
   ),
   setAmount: db.prepare(`
     UPDATE transactions SET amount = ?, fee = ?, status = 'awaiting_payment'
@@ -122,12 +129,16 @@ function createTransaction(data) {
   return getById(data.id);
 }
 
-function setPix(transactionId, pixKey, buyerId) {
-  return statements.setPix.run(pixKey, buyerId, buyerId, transactionId).changes === 1;
+function setPix(transactionId, pixKey, sellerId, buyerId) {
+  return statements.setPix.run(pixKey, sellerId, buyerId, transactionId).changes === 1;
 }
 
 function setStaffMessage(transactionId, messageId) {
   statements.setStaffMessage.run(messageId, transactionId);
+}
+
+function setParticipant(transactionId, participantId) {
+  return statements.setParticipant.run(participantId, transactionId).changes === 1;
 }
 
 function setAmount(transactionId, amount, fee) {
@@ -182,6 +193,7 @@ module.exports = {
   createTransaction,
   setPix,
   setStaffMessage,
+  setParticipant,
   setAmount,
   confirmPayment,
   dueCrown,

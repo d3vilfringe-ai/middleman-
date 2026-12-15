@@ -11,7 +11,7 @@ process.env.DATABASE_PATH = path.join(temporaryDirectory, "test.sqlite");
 
 const database = require("../src/database");
 const { calculateFee } = require("../src/pricing");
-const { panelComponents, howItWorks } = require("../src/components");
+const { panelComponents, howItWorks, ticketStart } = require("../src/components");
 const { MessageFlags } = require("discord.js");
 
 test.after(() => {
@@ -67,6 +67,28 @@ test("Como funciona usa o texto exato em Components V2", () => {
   assert.equal(serialized.includes("1. Selecione"), false);
 });
 
+test("abertura do ticket usa a mensagem solicitada sem botão de valor", () => {
+  const transaction = {
+    id: "MM123456",
+    type: "general",
+  };
+  const json = ticketStart(transaction, "123456789012345678").toJSON();
+  const serialized = JSON.stringify(json);
+  assert.equal(json.type, 17);
+  assert.equal(serialized.includes("Transação Middleman Geral — Adicionar Participante"), true);
+  assert.equal(serialized.includes("<@123456789012345678> — sua transação foi criada."), true);
+  assert.equal(serialized.includes("Produto: 🤝 Middleman Geral"), true);
+  assert.equal(
+    serialized.includes("A pessoa que vai receber o dinheiro (o vendedor) deve enviar h!pix <chave_pix> neste canal"),
+    true,
+  );
+  assert.equal(serialized.includes("MM123456 · Middleman Geral · criada por <@123456789012345678>"), true);
+  assert.equal(serialized.includes("Adicionar por ID"), true);
+  assert.equal(serialized.includes("Buscar membro"), true);
+  assert.equal(serialized.includes("Cancelar negociação"), true);
+  assert.equal(serialized.includes("Informar valor"), false);
+});
+
 test("SQLite persiste os estados e limita a duas confirmações distintas", () => {
   const now = 1_800_000_000_000;
   const transaction = database.createTransaction({
@@ -79,8 +101,9 @@ test("SQLite persiste os estados e limita a duas confirmações distintas", () =
   });
 
   assert.equal(transaction.status, "waiting_for_buyer");
-  assert.equal(database.setPix(transaction.id, "Pix: chave", "buyer"), true);
-  assert.equal(database.setPix(transaction.id, "Pix: outra", "buyer-2"), false);
+  assert.equal(database.setParticipant(transaction.id, "buyer"), true);
+  assert.equal(database.setPix(transaction.id, "Pix: chave", "seller", "buyer"), true);
+  assert.equal(database.setPix(transaction.id, "Pix: outra", "seller", "buyer"), false);
   assert.equal(database.setAmount(transaction.id, 100, 10), true);
   assert.equal(database.confirmPayment(transaction.id, now), true);
   assert.equal(database.dueCrown(now + 49_999).length, 0);

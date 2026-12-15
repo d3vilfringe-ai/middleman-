@@ -81,18 +81,22 @@ function panelComponents() {
 }
 
 function ticketStart(transaction, sellerId) {
+  const item = TYPES[transaction.type];
+  const modalityName = item.label;
   const panel = container(
-    "🤝 Negociação criada",
+    `Transação ${modalityName} — Adicionar Participante`,
     [
-      `Olá, <@${sellerId}>!`,
-      `**ID:** \`${transaction.id}\``,
-      `**Tipo:** ${TYPES[transaction.type].label}`,
+      `<@${sellerId}> — sua transação foi criada.`,
+      `Produto: ${item.emoji} ${modalityName}`,
       "",
-      "Adicione a outra pessoa por ID ou busque o membro. Depois, essa pessoa deve enviar neste canal:",
-      "`h!pix Pix: <chave_ou_codigo>`",
-      "Inclua a palavra `Pix` antes da chave.",
+      "Para iniciar, adicione o outro participante da negociação.",
       "",
-      "Após o envio do Pix, informe o valor da negociação pelo botão abaixo.",
+      "A pessoa que vai receber o dinheiro (o vendedor) deve enviar h!pix <chave_pix> neste canal para configurar a chave Pix por onde o pagamento será enviado.",
+      "",
+      "**Adicionar por ID** · insira o ID numérico do Discord",
+      "**Selecionar Membro** · pesquise por nome ou apelido",
+      "",
+      `${transaction.id} · ${modalityName} · criada por <@${sellerId}>`,
     ].join("\n"),
     0x5865f2,
   );
@@ -103,9 +107,6 @@ function ticketStart(transaction, sellerId) {
       button("ticket_cancel", "Cancelar negociação", ButtonStyle.Danger, "🚫"),
     ),
   );
-  panel.addActionRowComponents(
-    row(button("ticket_set_amount", "Informar valor", ButtonStyle.Secondary, "🔍")),
-  );
   return panel;
 }
 
@@ -113,7 +114,7 @@ function ticketPixReceived(transaction) {
   const panel = container(
     "🔍 Pix recebido",
     [
-      `A chave/código foi enviado por <@${transaction.buyer_id}> e encaminhado à equipe.`,
+      `A chave/código foi enviado pelo vendedor <@${transaction.seller_id}> e encaminhado à equipe.`,
       `**ID da negociação:** \`${transaction.id}\``,
       `**Valor:** aguardando informação de <@${transaction.seller_id}>.`,
       "",
@@ -134,7 +135,8 @@ function staffPix(transaction) {
       `**Negociação:** \`${transaction.id}\``,
       `**Ticket:** <#${transaction.ticket_channel_id}>`,
       `**Quem abriu / vendedor:** <@${transaction.seller_id}>`,
-      `**Quem enviou o Pix / comprador:** <@${transaction.buyer_id}>`,
+      `**Quem enviou a chave Pix / vendedor:** <@${transaction.seller_id}>`,
+      `**Outro participante / comprador:** <@${transaction.buyer_id}>`,
       `**Tipo:** ${TYPES[transaction.type].label}`,
       `**Chave/código Pix:**\n\`${transaction.pix_key}\``,
       `**Valor:** ${transaction.amount == null ? "aguardando quem abriu o ticket" : money(transaction.amount)}`,
