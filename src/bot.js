@@ -21,7 +21,6 @@ const { TYPES, calculateFee, money } = require("./pricing");
 const ui = require("./components");
 
 const PREFIX = config.prefix;
-const MAX_PIX_LENGTH = 300;
 let processingCompletionLogs = false;
 
 function isStaff(member) {
@@ -98,12 +97,7 @@ function parseAmount(value) {
 }
 
 function plainPixKey(value) {
-  return value
-    .replace(/[\r\n]/g, " ")
-    .replace(/[`<>]/g, "")
-    .replace(/@/g, "@\u200b")
-    .trim()
-    .slice(0, MAX_PIX_LENGTH);
+  return value.trim();
 }
 
 async function replyToMessage(message, container, options = {}) {
@@ -755,7 +749,7 @@ async function handleModal(interaction) {
 
   if (interaction.customId === "modal_set_amount") {
     const transaction = db.getByChannel(interaction.channelId);
-    if (!transaction || transaction.status !== "awaiting_amount") {
+    if (!transaction || !["awaiting_amount", "awaiting_payment"].includes(transaction.status)) {
       return privateMessage(interaction, ui.container("🚫 Ação indisponível", "Este ticket não está aguardando o valor."));
     }
     if (interaction.user.id !== transaction.seller_id) {
@@ -768,7 +762,7 @@ async function handleModal(interaction) {
       return privateMessage(interaction, ui.container("🚫 Valor inválido", error.message));
     }
     const fee = calculateFee(transaction.type, amount);
-    if (!db.setAmount(transaction.id, amount, fee)) {
+    if (!db.setAmount(transaction.id, amount, fee, interaction.user.id)) {
       return privateMessage(interaction, ui.container("🚫 Valor não salvo", "O valor já foi registrado ou o estado do ticket mudou."));
     }
     const updated = db.getById(transaction.id);
@@ -784,7 +778,7 @@ async function handleModal(interaction) {
         addButton(
           ui.container(
             "🤝 Valor da negociação registrado",
-            `Quem abriu o ticket informou **${money(amount)}**. Taxa Middleman: **${money(fee)}**.`,
+            `O vendedor informou ${money(amount)}. Taxa Middleman: ${money(fee)}.`,
           ),
           "ticket_set_amount",
           "Alterar valor",

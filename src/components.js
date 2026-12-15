@@ -43,7 +43,7 @@ function panelComponents() {
       "Escolha o tipo de negociação para abrir um canal privado.",
       "",
       "**Taxas do MM**",
-      "🤝 **Middleman Geral** · R$ 10,00 abaixo de R$ 100,00; 10% a partir de R$ 100,00",
+      "🤝 **Middleman Geral** · R$ 10,00 abaixo de R$ 100,00; R$ 50,00 de R$ 100,00 a R$ 500,00; R$ 120,00 acima de R$ 500,00 e abaixo de R$ 1.000,00; R$ 450,00 a partir de R$ 1.000,00",
       "🏛️ **Middleman Robux** · 5%",
       "🎁 **Middleman Nitro Gift** · R$ 3,00 fixo",
       "",
@@ -111,16 +111,25 @@ function ticketStart(transaction, sellerId) {
 }
 
 function ticketPixReceived(transaction) {
+  const modality = TYPES[transaction.type].label;
   const panel = container(
-    "🔍 Pix recebido",
+    "Pix anexado — acompanhamento da staff",
     [
-      `A chave/código foi enviado pelo vendedor <@${transaction.seller_id}> e encaminhado à equipe.`,
-      `**ID da negociação:** \`${transaction.id}\``,
-      `**Valor:** aguardando informação de <@${transaction.seller_id}>.`,
-      "",
-      "Quem abriu o ticket deve registrar o valor abaixo. Depois, a equipe confirma com `h!confirmar` no canal de staff.",
+      `Negociação · <#${transaction.ticket_channel_id}>`,
+      `Categoria · ${modality}`,
+      `Enviado por · <@${transaction.pix_sender_id || transaction.seller_id}>`,
+      `Responsável pela negociação · <@${transaction.seller_id || transaction.pix_sender_id}>`,
     ].join("\n"),
     0x5865f2,
+  );
+  panel.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
+  panel.addTextDisplayComponents(
+    text(
+      [
+        "**Chave/código Pix**",
+        transaction.pix_key,
+      ].join("\n"),
+    ),
   );
   panel.addActionRowComponents(
     row(button("ticket_set_amount", "Informar valor", ButtonStyle.Primary, "🔍")),
@@ -129,7 +138,7 @@ function ticketPixReceived(transaction) {
 }
 
 function staffPix(transaction) {
-  return container(
+  const panel = container(
     "🔍 Pix para conferência da staff",
     [
       `**Negociação:** \`${transaction.id}\``,
@@ -146,6 +155,7 @@ function staffPix(transaction) {
     ].join("\n"),
     0xf1c40f,
   );
+  return panel;
 }
 
 function paymentConfirmed(transaction, botId, includeBanner = true) {

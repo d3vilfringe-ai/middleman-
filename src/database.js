@@ -23,6 +23,7 @@ db.exec(`
     participant_id TEXT,
     amount REAL,
     fee REAL,
+    amount_informed_by TEXT,
     status TEXT NOT NULL DEFAULT 'waiting_for_buyer',
     staff_message_id TEXT,
     payment_confirmed_at INTEGER,
@@ -47,6 +48,9 @@ if (!transactionColumns.some((column) => column.name === "completion_log_message
 if (!transactionColumns.some((column) => column.name === "participant_id")) {
   db.exec("ALTER TABLE transactions ADD COLUMN participant_id TEXT");
 }
+if (!transactionColumns.some((column) => column.name === "amount_informed_by")) {
+  db.exec("ALTER TABLE transactions ADD COLUMN amount_informed_by TEXT");
+}
 
 const statements = {
   byChannel: db.prepare("SELECT * FROM transactions WHERE ticket_channel_id = ?"),
@@ -68,8 +72,8 @@ const statements = {
     "UPDATE transactions SET participant_id = ? WHERE id = ?",
   ),
   setAmount: db.prepare(`
-    UPDATE transactions SET amount = ?, fee = ?, status = 'awaiting_payment'
-    WHERE id = ? AND status = 'awaiting_amount'
+    UPDATE transactions SET amount = ?, fee = ?, amount_informed_by = ?, status = 'awaiting_payment'
+    WHERE id = ? AND status IN ('awaiting_amount', 'awaiting_payment')
   `),
   confirmPayment: db.prepare(`
     UPDATE transactions
@@ -141,8 +145,8 @@ function setParticipant(transactionId, participantId) {
   return statements.setParticipant.run(participantId, transactionId).changes === 1;
 }
 
-function setAmount(transactionId, amount, fee) {
-  return statements.setAmount.run(amount, fee, transactionId).changes === 1;
+function setAmount(transactionId, amount, fee, informedBy) {
+  return statements.setAmount.run(amount, fee, informedBy, transactionId).changes === 1;
 }
 
 function confirmPayment(transactionId, now) {

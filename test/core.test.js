@@ -21,8 +21,11 @@ test.after(() => {
 
 test("calcula taxas e respeita o limite de R$ 100", () => {
   assert.equal(calculateFee("general", 99.99), 10);
-  assert.equal(calculateFee("general", 100), 10);
-  assert.equal(calculateFee("general", 250), 25);
+  assert.equal(calculateFee("general", 100), 50);
+  assert.equal(calculateFee("general", 500), 50);
+  assert.equal(calculateFee("general", 536), 120);
+  assert.equal(calculateFee("general", 999.99), 120);
+  assert.equal(calculateFee("general", 1000), 450);
   assert.equal(calculateFee("robux", 200), 10);
   assert.equal(calculateFee("nitro", 1), 3);
   assert.throws(() => calculateFee("general", 0), RangeError);
@@ -89,6 +92,29 @@ test("abertura do ticket usa a mensagem solicitada sem botão de valor", () => {
   assert.equal(serialized.includes("Informar valor"), false);
 });
 
+test("resposta do Pix usa campos da staff e mantém a chave exata", () => {
+  const transaction = {
+    id: "MM123456",
+    type: "robux",
+    ticket_channel_id: "123456789012345678",
+    pix_sender_id: "111111111111111111",
+    seller_id: "111111111111111111",
+    pix_key: "pix-chave+exata/123",
+  };
+  const json = require("../src/components").ticketPixReceived(transaction).toJSON();
+  const serialized = JSON.stringify(json);
+  assert.equal(json.type, 17);
+  assert.equal(serialized.includes("Pix anexado — acompanhamento da staff"), true);
+  assert.equal(serialized.includes("Negociação · <#123456789012345678>"), true);
+  assert.equal(serialized.includes("Categoria · Middleman Robux"), true);
+  assert.equal(serialized.includes("Enviado por · <@111111111111111111>"), true);
+  assert.equal(serialized.includes("Responsável pela negociação · <@111111111111111111>"), true);
+  assert.equal(serialized.includes("Chave/código Pix"), true);
+  assert.equal(serialized.includes("pix-chave+exata/123"), true);
+  assert.equal(serialized.includes("Informar valor"), true);
+  assert.equal(serialized.includes("<@undefined>"), false);
+});
+
 test("SQLite persiste os estados e limita a duas confirmações distintas", () => {
   const now = 1_800_000_000_000;
   const transaction = database.createTransaction({
@@ -102,9 +128,13 @@ test("SQLite persiste os estados e limita a duas confirmações distintas", () =
 
   assert.equal(transaction.status, "waiting_for_buyer");
   assert.equal(database.setParticipant(transaction.id, "buyer"), true);
-  assert.equal(database.setPix(transaction.id, "Pix: chave", "seller", "buyer"), true);
+  const exactKey = `pix-chave-${"x".repeat(350)}`;
+  assert.equal(database.setPix(transaction.id, exactKey, "seller", "buyer"), true);
+  assert.equal(database.getById(transaction.id).pix_key, exactKey);
   assert.equal(database.setPix(transaction.id, "Pix: outra", "seller", "buyer"), false);
-  assert.equal(database.setAmount(transaction.id, 100, 10), true);
+  assert.equal(database.setAmount(transaction.id, 536, 120, "seller"), true);
+  assert.equal(database.getById(transaction.id).amount_informed_by, "seller");
+  assert.equal(database.setAmount(transaction.id, 1000, 450, "seller"), true);
   assert.equal(database.confirmPayment(transaction.id, now), true);
   assert.equal(database.dueCrown(now + 49_999).length, 0);
   assert.equal(database.dueCrown(now + 50_000).length, 1);

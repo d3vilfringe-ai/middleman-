@@ -11,7 +11,10 @@ function calculateFee(type, amount) {
 
   switch (type) {
     case "general":
-      return amount < 100 ? 10 : amount * 0.1;
+      if (amount < 100) return 10;
+      if (amount <= 500) return 50;
+      if (amount < 1000) return 120;
+      return 450;
     case "robux":
       return amount * 0.05;
     case "nitro":
