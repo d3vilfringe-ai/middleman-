@@ -174,12 +174,13 @@ function buyerPixReference(transaction) {
 }
 
 function paymentConfirmed(transaction, botId, includeBanner = true) {
+  const vendorId = transaction.amount_informed_by || transaction.seller_id;
   const panel = container(
     "🤝 Pagamento confirmado",
     [
-      `Pagamento confirmado pela equipe. <@${botId}> confirma o pagamento. <@${transaction.buyer_id}>, passe a posse/coroa para <@${transaction.seller_id}>.`,
-      `**Valor:** ${money(transaction.amount)}`,
-      `**Taxa Middleman:** ${money(transaction.fee)}`,
+      `Pagamento confirmado pela equipe. <@${botId}> confirma o pagamento. <@${vendorId}>, passe o item para <@${transaction.buyer_id}>.`,
+      `Valor: ${money(transaction.amount)}`,
+      `Taxa Middleman: ${money(transaction.fee)}`,
       "",
       "A confirmação da coroa será liberada em 50 segundos.",
       "",
@@ -190,7 +191,7 @@ function paymentConfirmed(transaction, botId, includeBanner = true) {
   if (includeBanner) {
     panel.addMediaGalleryComponents(
       new MediaGalleryBuilder().addItems(
-        new MediaGalleryItemBuilder().setURL("attachment://middleman.png"),
+        new MediaGalleryItemBuilder().setURL("attachment://pagamento-middleman.webp"),
       ),
     );
   }
@@ -198,11 +199,12 @@ function paymentConfirmed(transaction, botId, includeBanner = true) {
 }
 
 function crownNotice(transaction, count) {
+  const vendorId = transaction.amount_informed_by || transaction.seller_id;
   const panel = container(
     "🤝 Confirmação da coroa liberada",
     [
       `Comprador: <@${transaction.buyer_id}>`,
-      `Vendedor: <@${transaction.seller_id}>`,
+      `Vendedor: <@${vendorId}>`,
       `Confirmações: **(${count}/2)**`,
       "Cada participante deve confirmar que recebeu/passou a coroa.",
     ].join("\n"),
@@ -212,6 +214,14 @@ function crownNotice(transaction, count) {
     row(button("ticket_confirm_crown", `Confirmar coroa (${count}/2)`, ButtonStyle.Success, "🤝")),
   );
   return panel;
+}
+
+function completedCrownConfirmation() {
+  return container(
+    "🤝 Confirmações completas (2/2)",
+    "O pagamento será enviado entre 20 a 30 minutos devido a uma instabilidade temporária na VulcanoPay. O vendedor não precisa se preocupar, o repasse já está garantido e em processamento.",
+    0x2ecc71,
+  );
 }
 
 function simulationResult(type, amount) {
@@ -257,6 +267,7 @@ module.exports = {
   buyerPixReference,
   paymentConfirmed,
   crownNotice,
+  completedCrownConfirmation,
   simulationResult,
   howItWorks,
 };

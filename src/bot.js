@@ -433,13 +433,19 @@ async function confirmPayment(client, transaction) {
   const ticket = await fetchTransactionChannel(client, confirmed);
   if (!ticket) throw new Error("O canal do ticket não foi encontrado.");
 
-  const banner = await loadBannerBuffer(client);
-  const files = [new AttachmentBuilder(banner, { name: "middleman.png" })];
+  const banner = await loadPanelBanner();
+  const files = [new AttachmentBuilder(banner, { name: "pagamento-middleman.webp" })];
   const panel = ui.paymentConfirmed(confirmed, client.user.id, true);
   await ticket.send(
     v2Message(panel, {
       files,
-      allowedMentions: { users: [client.user.id, confirmed.buyer_id, confirmed.seller_id] },
+      allowedMentions: {
+        users: [
+          client.user.id,
+          confirmed.buyer_id,
+          confirmed.amount_informed_by || confirmed.seller_id,
+        ],
+      },
     }),
   );
   return confirmed;
@@ -454,7 +460,9 @@ async function processDueCrown(client) {
     }
     await ticket.send(
       v2Message(ui.crownNotice(transaction, db.crownCount(transaction.id)), {
-        allowedMentions: { users: [transaction.buyer_id, transaction.seller_id] },
+        allowedMentions: {
+          users: [transaction.buyer_id, transaction.amount_informed_by || transaction.seller_id],
+        },
       }),
     );
     db.markCrownNotified(transaction.id, Date.now());
@@ -659,7 +667,8 @@ async function handleComponent(interaction) {
     if (!transaction || transaction.status !== "payment_confirmed" || !transaction.crown_notified_at) {
       throw new Error("A confirmação da coroa ainda não está liberada.");
     }
-    if (![transaction.buyer_id, transaction.seller_id].includes(interaction.user.id)) {
+    const vendorId = transaction.amount_informed_by || transaction.seller_id;
+    if (![transaction.buyer_id, vendorId].includes(interaction.user.id)) {
       throw new Error("Somente o comprador e o vendedor podem confirmar.");
     }
     if (!db.addCrownConfirmation(transaction.id, interaction.user.id, Date.now())) {
@@ -669,7 +678,7 @@ async function handleComponent(interaction) {
     await interaction.deferUpdate();
     if (count === 2) {
       await interaction.message.edit(
-        v2Message(ui.container("🤝 Confirmações completas (2/2)", "A negociação foi concluída e enviada aos logs.", 0x2ecc71)),
+        v2Message(ui.completedCrownConfirmation()),
       );
       await interaction.followUp({
         flags: ui.EPHEMERAL_V2,
@@ -680,7 +689,9 @@ async function handleComponent(interaction) {
     } else {
       await interaction.message.edit(
         v2Message(ui.crownNotice(transaction, count), {
-          allowedMentions: { users: [transaction.buyer_id, transaction.seller_id] },
+          allowedMentions: {
+            users: [transaction.buyer_id, transaction.amount_informed_by || transaction.seller_id],
+          },
         }),
       );
       await interaction.followUp({

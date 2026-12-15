@@ -36,8 +36,8 @@ O SQLite é criado automaticamente em `data/middleman.sqlite`. O bot precisa est
 - Quem abriu o ticket registra o valor pelo botão **Informar valor**.
 - Ao salvar o valor, o bot tenta enviar ao comprador uma referência aleatória da negociação por DM. Essa referência é somente um identificador interno, não é uma chave Pix válida nem um destino para pagamento; falha de DM não impede a negociação.
 - A staff confirma pelo botão no canal de conferência ou responde à mensagem da negociação com `h!confirmar`.
-- Após 50 segundos da confirmação do pagamento, comprador e vendedor confirmam a entrega pelo botão da coroa. Duas confirmações concluem e registram a transação.
+- Após 50 segundos da confirmação do pagamento, comprador e vendedor confirmam a entrega pelo botão da coroa. Duas confirmações mostram o aviso de repasse da VulcanoPay e concluem a transação nos logs.
 
 No painel, **Simular valor** e **Como funciona** respondem de forma privada. As taxas são: Geral, R$ 10 abaixo de R$ 100 e 10% a partir de R$ 100; Robux, 5%; Nitro Gift, R$ 3 fixos.
 
-O bot tenta carregar o banner informado e anexá-lo no momento da confirmação. Para garantir o banner mesmo se o link temporário do Discord expirar, salve a imagem em `assets/middleman.webp`; sem acesso ao link nem arquivo local, o bot registra o erro e anexa uma arte de fallback. O card de conclusão é gerado localmente com Canvas.
+O bot carrega o banner de referência do painel e da confirmação de pagamento e anexa-o aos Components V2. Se a URL estiver indisponível, anexa uma arte de fallback gerada localmente. O card de conclusão é gerado localmente com Canvas.

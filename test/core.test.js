@@ -17,6 +17,9 @@ const {
   ticketStart,
   staffPix,
   buyerPixReference,
+  paymentConfirmed,
+  crownNotice,
+  completedCrownConfirmation,
 } = require("../src/components");
 const { MessageFlags } = require("discord.js");
 
@@ -146,6 +149,34 @@ test("card da staff inclui confirmação e referência do comprador não é apre
   assert.equal(staffCard.includes("R$ 120,00"), true);
   assert.equal(buyerDm.includes("e67a2e82-8e55-45bc-97bd-7cae8c9520c3"), true);
   assert.equal(buyerDm.includes("não é uma chave Pix válida"), true);
+});
+
+test("confirmação usa vendedor informante, banner anexado e texto VulcanoPay em 2/2", () => {
+  const transaction = {
+    id: "MM123456",
+    type: "general",
+    ticket_channel_id: "123456789012345678",
+    seller_id: "111111111111111111",
+    amount_informed_by: "333333333333333333",
+    buyer_id: "222222222222222222",
+    amount: 536,
+    fee: 120,
+  };
+  const payment = JSON.stringify(paymentConfirmed(transaction, "999999999999999999").toJSON());
+  const crown = JSON.stringify(crownNotice(transaction, 1).toJSON());
+  const completed = JSON.stringify(completedCrownConfirmation().toJSON());
+  assert.equal(payment.includes("<@333333333333333333>, passe o item para <@222222222222222222>."), true);
+  assert.equal(payment.includes("Valor: R$ 536,00"), true);
+  assert.equal(payment.includes("Taxa Middleman: R$ 120,00"), true);
+  assert.equal(payment.includes("attachment://pagamento-middleman.webp"), true);
+  assert.equal(crown.includes("<@333333333333333333>"), true);
+  assert.equal(completed.includes("🤝 Confirmações completas (2/2)"), true);
+  assert.equal(
+    completed.includes(
+      "O pagamento será enviado entre 20 a 30 minutos devido a uma instabilidade temporária na VulcanoPay. O vendedor não precisa se preocupar, o repasse já está garantido e em processamento.",
+    ),
+    true,
+  );
 });
 
 test("SQLite persiste os estados e limita a duas confirmações distintas", () => {
