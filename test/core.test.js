@@ -11,7 +11,7 @@ process.env.DATABASE_PATH = path.join(temporaryDirectory, "test.sqlite");
 
 const database = require("../src/database");
 const { calculateFee } = require("../src/pricing");
-const { panelComponents } = require("../src/components");
+const { panelComponents, howItWorks } = require("../src/components");
 const { MessageFlags } = require("discord.js");
 
 test.after(() => {
@@ -45,6 +45,26 @@ test("painel é entregue como container Components V2", () => {
     JSON.stringify(json).includes("attachment://painel-middleman.webp"),
     true,
   );
+});
+
+test("Como funciona usa o texto exato em Components V2", () => {
+  const json = howItWorks().toJSON();
+  const serialized = JSON.stringify(json);
+  assert.equal(json.type, 17);
+  assert.equal(serialized.includes("Como funciona"), true);
+  assert.equal(serialized.includes("**O que é um Middleman?**"), true);
+  assert.equal(
+    serialized.includes("O MM guarda o pagamento enquanto comprador e vendedor concluem a negociação."),
+    true,
+  );
+  assert.equal(serialized.includes("1. O comprador paga o Pix no canal da negociação."), true);
+  assert.equal(serialized.includes("2. Quando o bot confirma o pagamento, o vendedor faz a entrega."), true);
+  assert.equal(
+    serialized.includes("3. O comprador confirma o recebimento e o pagamento é liberado ao vendedor."),
+    true,
+  );
+  assert.equal(serialized.includes("Taxas:"), false);
+  assert.equal(serialized.includes("1. Selecione"), false);
 });
 
 test("SQLite persiste os estados e limita a duas confirmações distintas", () => {

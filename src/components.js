@@ -202,6 +202,20 @@ function simulationResult(type, amount) {
   );
 }
 
+function howItWorks() {
+  return container(
+    "Como funciona",
+    [
+      "**O que é um Middleman?**",
+      "O MM guarda o pagamento enquanto comprador e vendedor concluem a negociação.",
+      "",
+      "1. O comprador paga o Pix no canal da negociação.",
+      "2. Quando o bot confirma o pagamento, o vendedor faz a entrega.",
+      "3. O comprador confirma o recebimento e o pagamento é liberado ao vendedor.",
+    ].join("\n"),
+  );
+}
+
 module.exports = {
   V2,
   EPHEMERAL_V2,
@@ -216,4 +230,5 @@ module.exports = {
   paymentConfirmed,
   crownNotice,
   simulationResult,
+  howItWorks,
 };

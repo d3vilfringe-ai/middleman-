@@ -603,19 +603,7 @@ async function handleComponent(interaction) {
   if (id === "panel_how") {
     return privateMessage(
       interaction,
-      ui.container(
-        "🪪 Como funciona",
-        [
-          "1. Selecione o tipo de negociação no painel.",
-          "2. Adicione a outra pessoa ao ticket.",
-          "3. O comprador envia `h!pix Pix: <chave_ou_codigo>`.",
-          "4. Quem abriu o ticket informa o valor; a staff confere e confirma o pagamento.",
-          "5. Após 50 segundos, comprador e vendedor confirmam a entrega da coroa.",
-          "6. Com duas confirmações, o bot conclui e registra a transação.",
-          "",
-          "Taxas: Geral R$ 10 abaixo de R$ 100 ou 10% a partir de R$ 100; Robux 5%; Nitro Gift R$ 3.",
-        ].join("\n"),
-      ),
+      ui.howItWorks(),
     );
   }
 
