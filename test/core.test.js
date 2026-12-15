@@ -33,6 +33,18 @@ test("painel é entregue como container Components V2", () => {
   assert.equal(json.type, 17);
   assert.ok(MessageFlags.IsComponentsV2);
   assert.equal(json.components.filter((component) => component.type === 1).length, 2);
+  assert.equal(
+    JSON.stringify(json).includes("Selecione o tipo de intermediação"),
+    true,
+  );
+  assert.equal(JSON.stringify(json).includes("Taxas do MM"), true);
+  assert.equal(JSON.stringify(json).includes("Middleman Geral"), true);
+  assert.equal(JSON.stringify(json).includes("Middleman Robux"), true);
+  assert.equal(JSON.stringify(json).includes("Middleman Nitro Gift"), true);
+  assert.equal(
+    JSON.stringify(json).includes("attachment://painel-middleman.webp"),
+    true,
+  );
 });
 
 test("SQLite persiste os estados e limita a duas confirmações distintas", () => {

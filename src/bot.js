@@ -123,6 +123,42 @@ async function deleteCommandMessage(message) {
   }
 }
 
+async function loadPanelBanner() {
+  let source;
+
+  try {
+    const response = await fetch(config.panelBannerUrl, { signal: AbortSignal.timeout(15_000) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    source = Buffer.from(await response.arrayBuffer());
+    if (!source.length) throw new Error("A imagem está vazia.");
+  } catch (error) {
+    console.error("Não foi possível carregar a imagem do painel; usando fallback seguro:", error.message);
+  }
+
+  if (source) {
+    try {
+      await loadImage(source);
+      return source;
+    } catch (error) {
+      console.error("A imagem do painel não é compatível; usando fallback seguro:", error.message);
+    }
+  }
+
+  const canvas = createCanvas(1200, 630);
+  const context = canvas.getContext("2d");
+  const gradient = context.createLinearGradient(0, 0, 1200, 630);
+  gradient.addColorStop(0, "#111827");
+  gradient.addColorStop(1, "#17304b");
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 1200, 630);
+  context.fillStyle = "#ffffff";
+  context.font = "bold 64px sans-serif";
+  context.fillText("Solicitar Middleman", 70, 280);
+  context.font = "34px sans-serif";
+  context.fillText("Trustly MM", 70, 350);
+  return canvas.toBuffer("image/png");
+}
+
 async function fetchTransactionChannel(client, transaction) {
   const channel = await client.channels.fetch(transaction.ticket_channel_id);
   return channel?.isTextBased() ? channel : null;
@@ -441,7 +477,13 @@ async function handlePrefixMessage(client, message) {
       return replyToMessage(message, ui.container("🚫 Sem permissão", "Este comando é exclusivo da staff."));
     }
     await deleteCommandMessage(message);
-    await message.channel.send(v2Message(ui.panelComponents()));
+    const panelBanner = await loadPanelBanner();
+    await message.channel.send(
+      v2Message(ui.panelComponents(), {
+        files: [new AttachmentBuilder(panelBanner, { name: "painel-middleman.webp" })],
+        allowedMentions: { parse: [] },
+      }),
+    );
     return;
   }
 

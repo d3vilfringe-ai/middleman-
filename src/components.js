@@ -38,24 +38,29 @@ function button(customId, label, style = ButtonStyle.Secondary, emoji) {
 
 function panelComponents() {
   const panel = container(
-    "🏛️ Solicitar Middleman",
+    "Solicitar Middleman",
     [
       "Escolha o tipo de negociação para abrir um canal privado.",
       "",
-      "**Taxas do serviço**",
-      "🤝 Geral: R$ 10 abaixo de R$ 100; 10% a partir de R$ 100.",
-      "🎁 Robux: 5% do valor.",
-      "🏛️ Nitro Gift: R$ 3 fixos.",
+      "**Taxas do MM**",
+      "🤝 **Middleman Geral** · R$ 10,00 abaixo de R$ 100,00; 10% a partir de R$ 100,00",
+      "🏛️ **Middleman Robux** · 5%",
+      "🎁 **Middleman Nitro Gift** · R$ 3,00 fixo",
       "",
       "Use as opções abaixo para simular uma taxa ou entender o processo.",
     ].join("\n"),
+  );
+  panel.addMediaGalleryComponents(
+    new MediaGalleryBuilder().addItems(
+      new MediaGalleryItemBuilder().setURL("attachment://painel-middleman.webp"),
+    ),
   );
   panel.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
   panel.addActionRowComponents(
     row(
       new StringSelectMenuBuilder()
         .setCustomId("panel_select_type")
-        .setPlaceholder("Selecione o tipo de negociação")
+        .setPlaceholder("Selecione o tipo de intermediação")
         .addOptions(
           ...Object.entries(TYPES).map(([value, item]) => ({
             label: item.label,
