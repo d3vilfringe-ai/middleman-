@@ -1,0 +1,214 @@
+const {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  ContainerBuilder,
+  MediaGalleryBuilder,
+  MediaGalleryItemBuilder,
+  MessageFlags,
+  SeparatorBuilder,
+  StringSelectMenuBuilder,
+  TextDisplayBuilder,
+} = require("discord.js");
+const { TYPES, calculateFee, money } = require("./pricing");
+
+const V2 = MessageFlags.IsComponentsV2;
+const EPHEMERAL_V2 = MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral;
+
+function text(content) {
+  return new TextDisplayBuilder().setContent(content);
+}
+
+function container(title, body, color = 0x5865f2) {
+  const builder = new ContainerBuilder().setAccentColor(color);
+  if (title) builder.addTextDisplayComponents(text(`## ${title}`));
+  if (body) builder.addTextDisplayComponents(text(body));
+  return builder;
+}
+
+function row(...components) {
+  return new ActionRowBuilder().addComponents(...components);
+}
+
+function button(customId, label, style = ButtonStyle.Secondary, emoji) {
+  const builder = new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(style);
+  if (emoji) builder.setEmoji(emoji);
+  return builder;
+}
+
+function panelComponents() {
+  const panel = container(
+    "🏛️ Solicitar Middleman",
+    [
+      "Escolha o tipo de negociação para abrir um canal privado.",
+      "",
+      "**Taxas do serviço**",
+      "🤝 Geral: R$ 10 abaixo de R$ 100; 10% a partir de R$ 100.",
+      "🎁 Robux: 5% do valor.",
+      "🏛️ Nitro Gift: R$ 3 fixos.",
+      "",
+      "Use as opções abaixo para simular uma taxa ou entender o processo.",
+    ].join("\n"),
+  );
+  panel.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
+  panel.addActionRowComponents(
+    row(
+      new StringSelectMenuBuilder()
+        .setCustomId("panel_select_type")
+        .setPlaceholder("Selecione o tipo de negociação")
+        .addOptions(
+          ...Object.entries(TYPES).map(([value, item]) => ({
+            label: item.label,
+            value,
+            emoji: item.emoji,
+            description: `Abrir ticket para ${item.label}`,
+          })),
+        ),
+    ),
+  );
+  panel.addActionRowComponents(
+    row(
+      button("panel_simulate", "Simular valor", ButtonStyle.Primary, "🔍"),
+      button("panel_how", "Como funciona", ButtonStyle.Secondary, "🪪"),
+    ),
+  );
+  return panel;
+}
+
+function ticketStart(transaction, sellerId) {
+  const panel = container(
+    "🤝 Negociação criada",
+    [
+      `Olá, <@${sellerId}>!`,
+      `**ID:** \`${transaction.id}\``,
+      `**Tipo:** ${TYPES[transaction.type].label}`,
+      "",
+      "Adicione a outra pessoa por ID ou busque o membro. Depois, essa pessoa deve enviar neste canal:",
+      "`h!pix Pix: <chave_ou_codigo>`",
+      "Inclua a palavra `Pix` antes da chave.",
+      "",
+      "Após o envio do Pix, informe o valor da negociação pelo botão abaixo.",
+    ].join("\n"),
+    0x5865f2,
+  );
+  panel.addActionRowComponents(
+    row(
+      button("ticket_add_id", "Adicionar por ID", ButtonStyle.Primary, "🪪"),
+      button("ticket_search", "Buscar membro", ButtonStyle.Secondary, "🔍"),
+      button("ticket_cancel", "Cancelar negociação", ButtonStyle.Danger, "🚫"),
+    ),
+  );
+  panel.addActionRowComponents(
+    row(button("ticket_set_amount", "Informar valor", ButtonStyle.Secondary, "🔍")),
+  );
+  return panel;
+}
+
+function ticketPixReceived(transaction) {
+  const panel = container(
+    "🔍 Pix recebido",
+    [
+      `A chave/código foi enviado por <@${transaction.buyer_id}> e encaminhado à equipe.`,
+      `**ID da negociação:** \`${transaction.id}\``,
+      `**Valor:** aguardando informação de <@${transaction.seller_id}>.`,
+      "",
+      "Quem abriu o ticket deve registrar o valor abaixo. Depois, a equipe confirma com `h!confirmar` no canal de staff.",
+    ].join("\n"),
+    0x5865f2,
+  );
+  panel.addActionRowComponents(
+    row(button("ticket_set_amount", "Informar valor", ButtonStyle.Primary, "🔍")),
+  );
+  return panel;
+}
+
+function staffPix(transaction) {
+  return container(
+    "🔍 Pix para conferência da staff",
+    [
+      `**Negociação:** \`${transaction.id}\``,
+      `**Ticket:** <#${transaction.ticket_channel_id}>`,
+      `**Quem abriu / vendedor:** <@${transaction.seller_id}>`,
+      `**Quem enviou o Pix / comprador:** <@${transaction.buyer_id}>`,
+      `**Tipo:** ${TYPES[transaction.type].label}`,
+      `**Chave/código Pix:**\n\`${transaction.pix_key}\``,
+      `**Valor:** ${transaction.amount == null ? "aguardando quem abriu o ticket" : money(transaction.amount)}`,
+      `**Taxa:** ${transaction.fee == null ? "aguardando valor" : money(transaction.fee)}`,
+      "",
+      "Após o valor ser informado, responda a esta mensagem com `h!confirmar` ou use o botão que aparecerá.",
+    ].join("\n"),
+    0xf1c40f,
+  );
+}
+
+function paymentConfirmed(transaction, botId, includeBanner = true) {
+  const panel = container(
+    "🤝 Pagamento confirmado",
+    [
+      `Pagamento confirmado pela equipe. <@${botId}> confirma o pagamento. <@${transaction.buyer_id}>, passe a posse/coroa para <@${transaction.seller_id}>.`,
+      `**Valor:** ${money(transaction.amount)}`,
+      `**Taxa Middleman:** ${money(transaction.fee)}`,
+      "",
+      "A confirmação da coroa será liberada em 50 segundos.",
+      "",
+      "**Trustly MM**",
+    ].join("\n"),
+    0x2ecc71,
+  );
+  if (includeBanner) {
+    panel.addMediaGalleryComponents(
+      new MediaGalleryBuilder().addItems(
+        new MediaGalleryItemBuilder().setURL("attachment://middleman.png"),
+      ),
+    );
+  }
+  return panel;
+}
+
+function crownNotice(transaction, count) {
+  const panel = container(
+    "🤝 Confirmação da coroa liberada",
+    [
+      `Comprador: <@${transaction.buyer_id}>`,
+      `Vendedor: <@${transaction.seller_id}>`,
+      `Confirmações: **(${count}/2)**`,
+      "Cada participante deve confirmar que recebeu/passou a coroa.",
+    ].join("\n"),
+    0x2ecc71,
+  );
+  panel.addActionRowComponents(
+    row(button("ticket_confirm_crown", `Confirmar coroa (${count}/2)`, ButtonStyle.Success, "🤝")),
+  );
+  return panel;
+}
+
+function simulationResult(type, amount) {
+  const fee = calculateFee(type, amount);
+  return container(
+    "🔍 Simulação de taxa",
+    [
+      `**Tipo:** ${TYPES[type].label}`,
+      `**Valor informado:** ${money(amount)}`,
+      `**Taxa Middleman:** ${money(fee)}`,
+      `**Total estimado:** ${money(amount + fee)}`,
+      "",
+      "A taxa é uma estimativa conforme as regras exibidas no painel.",
+    ].join("\n"),
+  );
+}
+
+module.exports = {
+  V2,
+  EPHEMERAL_V2,
+  container,
+  text,
+  row,
+  button,
+  panelComponents,
+  ticketStart,
+  ticketPixReceived,
+  staffPix,
+  paymentConfirmed,
+  crownNotice,
+  simulationResult,
+};
