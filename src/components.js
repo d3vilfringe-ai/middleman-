@@ -141,21 +141,36 @@ function staffPix(transaction) {
   const panel = container(
     "🔍 Pix para conferência da staff",
     [
-      `**Negociação:** \`${transaction.id}\``,
+      `Negociação: ${transaction.id}`,
       `**Ticket:** <#${transaction.ticket_channel_id}>`,
       `**Quem abriu / vendedor:** <@${transaction.seller_id}>`,
-      `**Quem enviou a chave Pix / vendedor:** <@${transaction.seller_id}>`,
-      `**Outro participante / comprador:** <@${transaction.buyer_id}>`,
-      `**Tipo:** ${TYPES[transaction.type].label}`,
-      `**Chave/código Pix:**\n\`${transaction.pix_key}\``,
+      `**Quem enviou o Pix / comprador:** <@${transaction.buyer_id}>`,
+      `**Tipo:** ${TYPES[transaction.type].shortLabel}`,
+      `**Chave/código Pix:**\n${transaction.pix_key}`,
       `**Valor:** ${transaction.amount == null ? "aguardando quem abriu o ticket" : money(transaction.amount)}`,
       `**Taxa:** ${transaction.fee == null ? "aguardando valor" : money(transaction.fee)}`,
       "",
-      "Após o valor ser informado, responda a esta mensagem com `h!confirmar` ou use o botão que aparecerá.",
+      "Após o valor ser informado, responda a esta mensagem com h!confirmar ou use o botão que aparecerá.",
     ].join("\n"),
     0xf1c40f,
   );
   return panel;
+}
+
+function buyerPixReference(transaction) {
+  return container(
+    "Referência da negociação",
+    [
+      `**Negociação:** ${transaction.id}`,
+      `**Tipo:** ${TYPES[transaction.type].shortLabel}`,
+      `**Vendedor:** <@${transaction.seller_id}>`,
+      `**Valor:** ${money(transaction.amount)}`,
+      `**Taxa Middleman:** ${money(transaction.fee)}`,
+      `**Código de referência:** \`${transaction.pix_reference}\``,
+      "",
+      "Este código é apenas uma referência aleatória da negociação; não é uma chave Pix válida e não deve ser usado para realizar pagamento.",
+    ].join("\n"),
+  );
 }
 
 function paymentConfirmed(transaction, botId, includeBanner = true) {
@@ -239,6 +254,7 @@ module.exports = {
   ticketStart,
   ticketPixReceived,
   staffPix,
+  buyerPixReference,
   paymentConfirmed,
   crownNotice,
   simulationResult,

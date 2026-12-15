@@ -34,6 +34,7 @@ O SQLite é criado automaticamente em `data/middleman.sqlite`. O bot precisa est
 - `h!painel` — staff publica o painel no canal atual.
 - `h!pix Pix: <chave_ou_codigo>` — comprador envia os dados no canal privado. A mensagem é apagada após ser salva e enviada à conferência da staff.
 - Quem abriu o ticket registra o valor pelo botão **Informar valor**.
+- Ao salvar o valor, o bot tenta enviar ao comprador uma referência aleatória da negociação por DM. Essa referência é somente um identificador interno, não é uma chave Pix válida nem um destino para pagamento; falha de DM não impede a negociação.
 - A staff confirma pelo botão no canal de conferência ou responde à mensagem da negociação com `h!confirmar`.
 - Após 50 segundos da confirmação do pagamento, comprador e vendedor confirmam a entrega pelo botão da coroa. Duas confirmações concluem e registram a transação.
 

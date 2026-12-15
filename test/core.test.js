@@ -11,7 +11,13 @@ process.env.DATABASE_PATH = path.join(temporaryDirectory, "test.sqlite");
 
 const database = require("../src/database");
 const { calculateFee } = require("../src/pricing");
-const { panelComponents, howItWorks, ticketStart } = require("../src/components");
+const {
+  panelComponents,
+  howItWorks,
+  ticketStart,
+  staffPix,
+  buyerPixReference,
+} = require("../src/components");
 const { MessageFlags } = require("discord.js");
 
 test.after(() => {
@@ -115,6 +121,33 @@ test("resposta do Pix usa campos da staff e mantém a chave exata", () => {
   assert.equal(serialized.includes("<@undefined>"), false);
 });
 
+test("card da staff inclui confirmação e referência do comprador não é apresentada como Pix válido", () => {
+  const transaction = {
+    id: "MM123456",
+    type: "general",
+    ticket_channel_id: "123456789012345678",
+    seller_id: "111111111111111111",
+    buyer_id: "222222222222222222",
+    pix_sender_id: "111111111111111111",
+    pix_key: "seller-pix-key",
+    amount: 536,
+    fee: 120,
+    pix_reference: "e67a2e82-8e55-45bc-97bd-7cae8c9520c3",
+  };
+  const staffCard = JSON.stringify(staffPix(transaction).toJSON());
+  const buyerDm = JSON.stringify(buyerPixReference(transaction).toJSON());
+  assert.equal(staffCard.includes("🔍 Pix para conferência da staff"), true);
+  assert.equal(staffCard.includes("Negociação: MM123456"), true);
+  assert.equal(staffCard.includes("Quem abriu / vendedor:** <@111111111111111111>"), true);
+  assert.equal(staffCard.includes("Quem enviou o Pix / comprador:** <@222222222222222222>"), true);
+  assert.equal(staffCard.includes("Tipo:** Geral"), true);
+  assert.equal(staffCard.includes("seller-pix-key"), true);
+  assert.equal(staffCard.includes("R$ 536,00"), true);
+  assert.equal(staffCard.includes("R$ 120,00"), true);
+  assert.equal(buyerDm.includes("e67a2e82-8e55-45bc-97bd-7cae8c9520c3"), true);
+  assert.equal(buyerDm.includes("não é uma chave Pix válida"), true);
+});
+
 test("SQLite persiste os estados e limita a duas confirmações distintas", () => {
   const now = 1_800_000_000_000;
   const transaction = database.createTransaction({
@@ -132,9 +165,11 @@ test("SQLite persiste os estados e limita a duas confirmações distintas", () =
   assert.equal(database.setPix(transaction.id, exactKey, "seller", "buyer"), true);
   assert.equal(database.getById(transaction.id).pix_key, exactKey);
   assert.equal(database.setPix(transaction.id, "Pix: outra", "seller", "buyer"), false);
-  assert.equal(database.setAmount(transaction.id, 536, 120, "seller"), true);
+  assert.equal(database.setAmount(transaction.id, 536, 120, "seller", "random-reference"), true);
   assert.equal(database.getById(transaction.id).amount_informed_by, "seller");
-  assert.equal(database.setAmount(transaction.id, 1000, 450, "seller"), true);
+  assert.equal(database.getById(transaction.id).pix_reference, "random-reference");
+  assert.equal(database.setAmount(transaction.id, 1000, 450, "seller", "unused-reference"), true);
+  assert.equal(database.getById(transaction.id).pix_reference, "random-reference");
   assert.equal(database.confirmPayment(transaction.id, now), true);
   assert.equal(database.dueCrown(now + 49_999).length, 0);
   assert.equal(database.dueCrown(now + 50_000).length, 1);

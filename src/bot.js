@@ -762,7 +762,8 @@ async function handleModal(interaction) {
       return privateMessage(interaction, ui.container("🚫 Valor inválido", error.message));
     }
     const fee = calculateFee(transaction.type, amount);
-    if (!db.setAmount(transaction.id, amount, fee, interaction.user.id)) {
+    const pixReference = transaction.pix_reference || crypto.randomUUID();
+    if (!db.setAmount(transaction.id, amount, fee, interaction.user.id, pixReference)) {
       return privateMessage(interaction, ui.container("🚫 Valor não salvo", "O valor já foi registrado ou o estado do ticket mudou."));
     }
     const updated = db.getById(transaction.id);
@@ -773,6 +774,19 @@ async function handleModal(interaction) {
         `**Valor:** ${money(amount)}\n**Taxa:** ${money(fee)}\n\nA equipe pode conferir e enviar \`h!confirmar\` no canal de staff.`,
       ),
     );
+    try {
+      const buyer = await interaction.client.users.fetch(updated.buyer_id);
+      await buyer.send(
+        v2Message(ui.buyerPixReference(updated), {
+          allowedMentions: { parse: [] },
+        }),
+      );
+    } catch (error) {
+      console.warn(
+        `Não foi possível enviar a referência da negociação ${updated.id} por DM ao comprador ${updated.buyer_id}:`,
+        error.message,
+      );
+    }
     await interaction.channel.send(
       v2Message(
         addButton(

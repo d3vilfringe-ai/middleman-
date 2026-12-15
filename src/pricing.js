@@ -1,7 +1,7 @@
 const TYPES = Object.freeze({
-  general: { label: "Middleman Geral", emoji: "🤝" },
-  robux: { label: "Middleman Robux", emoji: "🏛️" },
-  nitro: { label: "Middleman Nitro Gift", emoji: "🎁" },
+  general: { label: "Middleman Geral", shortLabel: "Geral", emoji: "🤝" },
+  robux: { label: "Middleman Robux", shortLabel: "Robux", emoji: "🏛️" },
+  nitro: { label: "Middleman Nitro Gift", shortLabel: "Nitro Gift", emoji: "🎁" },
 });
 
 function calculateFee(type, amount) {
